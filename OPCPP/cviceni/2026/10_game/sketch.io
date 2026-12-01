@@ -6,7 +6,6 @@ enum GameState
   LOTTERY_INIT,
   LOTTERY_RUNNING,
   LOTTERY_DISPLAY_WIN,
-  LOTTERY_DISPLAY_TOTAL,
   NAME_ENTRY
 };
 
@@ -41,7 +40,7 @@ public:
 
   }
 
-  void begin(int state, int time)
+  void init(int state, int time)
   {
     candidate = state;
     candidateSince = time;
@@ -98,7 +97,7 @@ public:
   {
   }
 
-  void begin()
+  void init()
   {
     pinMode(pin, OUTPUT);
     write();
@@ -126,7 +125,7 @@ public:
   {
   }
 
-  void begin()
+  void init()
   {
     pinMode(pin, INPUT_PULLUP);
   }
@@ -137,10 +136,35 @@ public:
   }
 };
 
-DigitalInputPullup buttonYellow(8);
-DigitalInputPullup buttonGray(12);
-EdgeDetector edgeYellow(30, HIGH);
-EdgeDetector edgeGray(30, HIGH);
+struct Button
+{
+private:
+  DigitalInputPullup digitalInput;
+  EdgeDetector edgeDetector;
+public:
+  Button(int pin, int minDuration, bool targetState)
+    : digitalInput(pin), edgeDetector(minDuration, targetState)
+  {
+  }
+
+  void init()
+  {
+    int time = millis();
+    bool state = digitalInput.read();
+    digitalInput.init();
+    edgeDetector.init(state, time);
+  }
+
+  PressState detect()
+  {
+    int time = millis();
+    bool state = digitalInput.read();
+    return edgeDetector.detect(state, time);  
+  }
+};
+
+Button buttonYellow(8, 30, HIGH);
+Button buttonGray(12, 30, HIGH);
 PwmOutput led(11, 64, 8);
 constexpr int led_length = 16;
 LiquidCrystal_I2C lcd(0x27, led_length, 2);
@@ -172,11 +196,10 @@ void setup()
   lcd.backlight();
   lcd.cursor();
   
-  buttonYellow.begin();
-  buttonGray.begin();
-  edgeYellow.begin(buttonYellow.read(), millis());
-  edgeGray.begin(buttonGray.read(), millis());
-  led.begin();
+  buttonYellow.init();
+  buttonGray.init();
+
+  led.init();
 }
 
 // Tohle mne resi entry akci
@@ -291,8 +314,8 @@ void nameEntry(PressState clickYellow, PressState clickGray)
 
 void loop() 
 {
-  PressState clickYellow = edgeYellow.detect(buttonYellow.read(), millis());
-  PressState clickGray = edgeGray.detect(buttonGray.read(), millis());
+  PressState clickYellow = buttonYellow.detect();
+  PressState clickGray = buttonGray.detect();
 
   switch(state)
   {
