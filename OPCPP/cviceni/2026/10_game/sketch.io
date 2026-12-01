@@ -149,17 +149,15 @@ public:
 
   void init()
   {
-    int time = millis();
-    bool state = digitalInput.read();
     digitalInput.init();
-    edgeDetector.init(state, time);
+    bool state = digitalInput.read();
+    edgeDetector.init(state, millis());
   }
 
   PressState detect()
   {
-    int time = millis();
     bool state = digitalInput.read();
-    return edgeDetector.detect(state, time);  
+    return edgeDetector.detect(state, millis());  
   }
 };
 
