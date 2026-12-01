@@ -25,22 +25,22 @@ enum PressState
 struct EdgeDetector
 {
 private:
-  const int minDuration;
+  const unsigned long minDuration;
   const bool targetState;
 
   int candidate;
-  int candidateSince;
+  unsigned long candidateSince;
   int lastState;
-  int lastStateTime;
+  unsigned long lastStateTime;
 
 public:
-  EdgeDetector(int minDuration, bool targetState)
+  EdgeDetector(unsigned long minDuration, bool targetState)
     : minDuration(minDuration), targetState(targetState)
   {
 
   }
 
-  void init(int state, int time)
+  void init(int state, unsigned long time)
   {
     candidate = state;
     candidateSince = time;
@@ -48,7 +48,7 @@ public:
     lastStateTime = time;
   }
 
-  PressState detect(int state, int time)
+  PressState detect(int state, unsigned long time)
   {
     if(state != candidate)
     {
@@ -57,7 +57,7 @@ public:
     }
     else
     {
-      int duration = time - candidateSince;
+      unsigned long duration = time - candidateSince;
 
       if(duration > minDuration)
       {
@@ -142,7 +142,7 @@ private:
   DigitalInputPullup digitalInput;
   EdgeDetector edgeDetector;
 public:
-  Button(int pin, int minDuration, bool targetState)
+  Button(int pin, unsigned long minDuration, bool targetState)
     : digitalInput(pin), edgeDetector(minDuration, targetState)
   {
   }
@@ -179,7 +179,7 @@ constexpr int winDisplayDuration = 2000;
 int roundCount = 1;
 int wins[] = { 0,3,3,0,0,0,0,7,0,0,0,0,1,1,1,0};
 int winIndex = 0;
-int lastTime = 0;
+unsigned long lastTime = 0;
 int win = 0;
 int totalWin = 0;
 
@@ -257,12 +257,14 @@ void ChangeState(GameState newState)
         player.name[i] = 'A';
       }
 
-      player.score = 0; // TODO nastavit na win
-
+      player.score = totalWin; // TODO nastavit na win
+ 
+      lcd.setCursor(0, 1);
+      lcd.print("total win: ");
+      lcd.print(player.score);
       lcd.setCursor(0, 0);
       lcd.print(player.name);
-      lcd.setCursor(0, 1);
-      lcd.print(player.score);
+      lcd.print("            ");
       break;
     }
 
@@ -347,7 +349,6 @@ void loop()
       if(clickGray == SHORT)
       {
         win = wins[winIndex];
-        ++roundCount;
 
         ChangeState(LOTTERY_DISPLAY_WIN);
       }
@@ -361,7 +362,15 @@ void loop()
 
       if(duration > winDisplayDuration)
       {
-        ChangeState(LOTTERY_RUNNING);
+        if(roundCount > 2)
+        {
+          ChangeState(NAME_ENTRY);
+        }
+        else
+        {
+          ++roundCount;
+          ChangeState(LOTTERY_RUNNING);
+        }
       } 
 
       break;
