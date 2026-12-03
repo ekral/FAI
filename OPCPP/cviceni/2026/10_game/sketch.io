@@ -6,7 +6,8 @@ enum GameState
   LOTTERY_INIT,
   LOTTERY_RUNNING,
   LOTTERY_DISPLAY_WIN,
-  NAME_ENTRY
+  NAME_ENTRY,
+  TOP_TEN
 };
 
 struct Player
@@ -188,6 +189,13 @@ Player player;
 const int name_length = (sizeof(Player::name) / sizeof(char)) - 1;
 int i = 0;
 
+// TOP_TEN
+constexpr int maxPlayers = 10;
+int playersCount = 0;
+int freeIndex = 0;
+Player players[maxPlayers];
+int indexes[maxPlayers];
+
 void setup() 
 {
   lcd.init();
@@ -268,6 +276,27 @@ void ChangeState(GameState newState)
       break;
     }
 
+    case TOP_TEN:
+      lcd.clear();
+      
+      
+      if(playersCount == 0)
+      {
+        players[freeIndex] = player;
+
+        if(playersCount < maxPlayers)
+        {
+          ++freeIndex;
+          ++playersCount;
+        }
+
+        lcd.setCursor(0, 0);
+        lcd.print(player.name);
+        lcd.setCursor(0, 1);
+        lcd.print(player.score);
+
+      }
+      break;
     default:
       break;
   }
@@ -291,7 +320,7 @@ void nameEntry(PressState clickYellow, PressState clickGray)
       break;
     case LONG:
       lcd.setCursor(0, 0);
-      ChangeState(LOTTERY_INIT);
+      ChangeState(TOP_TEN);
       return;
       break;
     default:
@@ -381,5 +410,12 @@ void loop()
       nameEntry(clickYellow, clickGray);
       break;
     }
+
+    case TOP_TEN:
+      if(clickYellow == LONG)
+      {
+        ChangeState(LOTTERY_INIT);
+      }
+      break;
   }
 }
