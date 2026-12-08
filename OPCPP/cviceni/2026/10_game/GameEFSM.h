@@ -61,30 +61,20 @@ struct GameEFSM
   template<int N>
   explicit GameEFSM(const int (&wins)[N]) : wins(wins), wins_length(N) {}
 
-  void changeState(State newState)
-  {
-    if (newState != state)
-    {
-      state = newState;
-      statePhase = StatePhase::ENTRY;
-    }
-    else
-    {
-      statePhase = StatePhase::RUN;
-    }
-  }
-
-  void handleLotteryInit(Event)
+private:
+  State handleLotteryInit(Event)
   {
     roundNumber = 0;
     win = 0;
     totalWin = 0;
 
-    changeState(State::LOTTERY_RUNNING);
+    return State::LOTTERY_RUNNING;
   }
 
-  void handleLotteryRunning(Event event)
+  State handleLotteryRunning(Event event)
   {
+    State newState = State::LOTTERY_RUNNING;
+
     if(statePhase == StatePhase::ENTRY)
     {
       ++roundNumber;
@@ -97,7 +87,7 @@ struct GameEFSM
         win = wins[winIndex];
         totalWin += win;
 
-        changeState(State::LOTTERY_DISPLAY_WIN);
+        newState = State::LOTTERY_DISPLAY_WIN;
         break;
       case Event::LOTTERY_TIMER:
         ++winIndex;
@@ -106,38 +96,38 @@ struct GameEFSM
         {
           winIndex = 0;
         }
-
-        changeState(State::LOTTERY_RUNNING);
-        break;
-      default:
-        changeState(State::LOTTERY_RUNNING);
         break;
     }
+
+    return newState;
   }
 
-  void handleLotteryDisplayWin(Event event)
+  State handleLotteryDisplayWin(Event event)
   {
+    State newState = State::LOTTERY_DISPLAY_WIN;
+
     switch(event)
     {
       case Event::LOTTERY_DISPLAY_TIMEOUT:
         if(roundNumber >= roundNumberMax)
         {
           player.score = totalWin;
-          changeState(State::NAME_ENTRY);
+          newState = State::NAME_ENTRY;
         }
         else
         {
-          changeState(State::LOTTERY_RUNNING);
+          newState = State::LOTTERY_RUNNING;
         }
         break;
-      default:
-        changeState(State::LOTTERY_DISPLAY_WIN);
-        break;
     }
+
+    return newState;
   }
 
-  void handleNameEntry(Event event)
+  State handleNameEntry(Event event)
   {
+    State newState = State::NAME_ENTRY;
+
     if(statePhase == StatePhase::ENTRY)
     {
       charIndex = 0;
@@ -153,8 +143,6 @@ struct GameEFSM
         {
           charIndex = 0;
         }
-        
-        changeState(State::NAME_ENTRY);
         break;
       case Event::NAME_CHAR_INCREMENT:
         ++player.name[charIndex];
@@ -163,20 +151,19 @@ struct GameEFSM
         {
           player.name[charIndex] = 'A';
         }
-        
-        changeState(State::NAME_ENTRY);
         break;
       case Event::NAME_CONFIRM:
-        changeState(State::TOP_TEN);
+        newState = State::TOP_TEN;
         break;
-      default:
-        changeState(State::NAME_ENTRY);
-        break;
-    }   
+    }
+
+    return newState;
   }
 
-  void handleTopTen(Event event)
+  State handleTopTen(Event event)
   {
+    State newState = State::TOP_TEN;
+
     if(statePhase == StatePhase::ENTRY)
     {
       // TODO
@@ -185,33 +172,45 @@ struct GameEFSM
     switch(event)
     {
       case Event::TOP_TEN_STOP:
-        changeState(State::LOTTERY_INIT);
-        break;
-      default:
-        changeState(State::TOP_TEN);
+        newState = State::LOTTERY_INIT;
         break;
     }   
+
+    return newState;
   }
 
+public:
   void update(Event event)
   {
+    State newState;
+
     switch(state)
     {
       case State::LOTTERY_INIT:
-        handleLotteryInit(event);
+        newState = handleLotteryInit(event);
         break;
       case State::LOTTERY_RUNNING:
-        handleLotteryRunning(event);
+        newState = handleLotteryRunning(event);
         break;
       case State::LOTTERY_DISPLAY_WIN:
-        handleLotteryDisplayWin(event);
+        newState = handleLotteryDisplayWin(event);
         break;
       case State::NAME_ENTRY:
-        handleNameEntry(event);
+        newState = handleNameEntry(event);
         break;
       case State::TOP_TEN:
-        handleTopTen(event);
+        newState = handleTopTen(event);
         break;
+    }
+
+    if (newState != state)
+    {
+      state = newState;
+      statePhase = StatePhase::ENTRY;
+    }
+    else
+    {
+      statePhase = StatePhase::RUN;
     }
   }
 };
