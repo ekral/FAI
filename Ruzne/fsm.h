@@ -1,81 +1,44 @@
-#include <variant>
-#include <optional>
-#include <string>
-#include <iostream>
-#include <vector>
+#include <cstdint>
 
-// Události zůstávají stejné
-struct EventStart { int initial_value; };
-struct EventData  { std::string payload; };
-struct EventStop  {};
-using Event = std::variant<EventStart, EventData, EventStop>;
+// 1. Jednotlivé skupiny eventů
+enum class TimerEvent : uint8_t { Tick, Timeout };
+enum class ButtonEvent : uint8_t { Press, Release, LongPress };
+enum class CommEvent : uint8_t { RxReady, TxDone, Error };
 
-// Dopředná deklarace
-struct StateIdle;
-struct StateActive;
+// 2. Tagged Union (vlastní lehká alternativa ke std::variant)
+struct Event {
+    enum class Type : uint8_t { Timer, Button, Comm } type;
+    
+    union {
+        TimerEvent timer;
+        ButtonEvent button;
+        CommEvent comm;
+    };
 
-using State = std::variant<StateIdle, StateActive>;
-// Návratový typ je nyní optional!
-using Transition = std::optional<State>; 
-
-struct StateIdle {
-    Transition update(const EventStart& e) {
-        std::cout << "Idle -> Active\n";
-        // Vracíme nový stav (dojde k přesunu/konstrukci nového stavu)
-        return StateActive{e.initial_value, {}}; 
-    }
-
-    template <typename T>
-    Transition update(const T&) {
-        // Žádná změna stavu = žádná kopie, vracíme "nic"
-        return std::nullopt; 
-    }
+    // Konstruktory umožní předávat eventy přímo: machine.update(TimerEvent::Tick)
+    constexpr Event(TimerEvent e) : type(Type::Timer), timer(e) {}
+    constexpr Event(ButtonEvent e) : type(Type::Button), button(e) {}
+    constexpr Event(CommEvent e) : type(Type::Comm), comm(e) {}
 };
 
-struct StateActive {
-    int counter;
-    std::vector<std::string> heavy_buffer; // Těžký objekt, který nechceme kopírovat!
-
-    Transition update(const EventData& e) {
-        counter++;
-        heavy_buffer.push_back(e.payload); // Modifikujeme stav přímo na místě (in-place)
-        std::cout << "Active: ulozeno '" << e.payload << "'\n";
-        
-        // Zůstáváme v StateActive -> vracíme nullopt, heavy_buffer se NEKOPÍRUJE
-        return std::nullopt; 
-    }
-
-    Transition update(const EventStop&) {
-        std::cout << "Active -> Idle\n";
-        // Přechod do jiného stavu -> vytvoří se StateIdle (a heavy_buffer se korektně uvolní)
-        return StateIdle{}; 
-    }
-
-    template <typename T>
-    Transition update(const T&) {
-        return std::nullopt;
-    }
-};
-
-class Machine {
-private:
-    State actual_state = StateIdle{};
-
+class StateMachine {
 public:
-    void dispatch(const Event& event) {
-        // Získáme volitelný nový stav
-        Transition next_state = std::visit(
-            [](auto& state, const auto& ev) -> Transition {
-                return state.update(ev);
-            },
-            actual_state, 
-            event
-        );
-
-        // Přepíšeme actual_state POUZE tehdy, pokud došlo k přechodu
-        if (next_state.has_value()) {
-            actual_state = std::move(*next_state);
+    void update(Event event) { // Předává se hodnotou (velikost celé struktury jsou jen 2 bajty!)
+        switch (event.type) {
+            case Event::Type::Timer:
+                handle(event.timer);
+                break;
+            case Event::Type::Button:
+                handle(event.button);
+                break;
+            case Event::Type::Comm:
+                handle(event.comm);
+                break;
         }
     }
-};
 
+private:
+    void handle(TimerEvent ev) { /* ... */ }
+    void handle(ButtonEvent ev) { /* ... */ }
+    void handle(CommEvent ev) { /* ... */ }
+};
