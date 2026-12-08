@@ -28,22 +28,73 @@ void setup()
   led.init();
 }
 
-void loop() 
+Event inputsToEvent()
 {
   PressState clickYellow = buttonYellow.detect();
   PressState clickGray   = buttonGray.detect();
 
+  unsigned long duration = (millis() - lastTime);
+
+  Event event = Event::NONE;
+
   switch(game.state)
   {
     case State::LOTTERY_INIT:
-      game.handleLotteryInit();
       break;
+    case State::LOTTERY_RUNNING:
+      if(clickGray == PressState::SHORT)
+      {
+        event = Event::LOTTERY_STOP;
+      }
+      else if(duration > lotteryPeriod)
+      {
+        event = Event::LOTTERY_TIMER;
+      }
+      break;
+    case State::LOTTERY_DISPLAY_WIN:
+      if(duration > winDisplayDuration)
+      {
+        event = Event::LOTTERY_DISPLAY_TIMEOUT;
+      }
+      break;
+    case State::NAME_ENTRY:
+      if(clickGray == PressState::SHORT)
+      {
+        event = Event::NAME_CHAR_INCREMENT;
+      }
+      else
+      {
+        switch(clickYellow)
+        {
+          case PressState::SHORT:
+            event = Event::NAME_CURSOR_NEXT;
+            break;
+          case PressState::LONG:
+            event = Event::NAME_CONFIRM;
+            break;
+          case PressState::NONE:
+            break;
+        }
+      }
+      break;
+    case State::TOP_TEN:
+      if(clickYellow == PressState::LONG)
+      {
+        event = Event::TOP_TEN_STOP;
+      }
+      break;
+  }
 
+  return event;
+}
+
+void view(Event event)
+{
+  switch(game.state)
+  {
     case State::LOTTERY_RUNNING:
       if(game.statePhase == StatePhase::ENTRY) 
       {
-        game.handleLotteryRunning(Event::NONE);
-
         lcd.setCursor(0, 0);
         for(int i = 0; i < game.wins_length; i++)
         {
@@ -59,23 +110,17 @@ void loop()
         lastTime = millis();
       }
 
-      if(clickGray == PressState::SHORT)
+      if(event == Event::LOTTERY_TIMER)
       {
-        game.handleLotteryRunning(Event::LOTTERY_STOP);
-      }
-      else if((millis() - lastTime) > lotteryPeriod)
-      {
-        game.handleLotteryRunning(Event::LOTTERY_TIMER);
         lcd.setCursor(game.winIndex, 0);
         lastTime = millis();
       }
+
       break;
 
     case State::LOTTERY_DISPLAY_WIN:
       if(game.statePhase == StatePhase::ENTRY) 
       {
-        game.handleLotteryDisplayWin(Event::NONE);
-
         lcd.setCursor(0, 1);
         lcd.print("total win: ");
         lcd.print(game.totalWin);
@@ -84,18 +129,11 @@ void loop()
 
         lastTime = millis();
       }
-
-      if((millis() - lastTime) > winDisplayDuration)
-      {
-        game.handleLotteryDisplayWin(Event::LOTTERY_DISPLAY_TIMEOUT);
-      }
       break;
 
     case State::NAME_ENTRY:
       if(game.statePhase == StatePhase::ENTRY) 
       {
-        game.handleNameEntry(Event::NONE);
-
         lcd.setCursor(0, 1);
         lcd.print("total win: ");
         lcd.print(game.player.score);
@@ -105,36 +143,21 @@ void loop()
         lcd.setCursor(0, 0);
       }
 
-      if(clickGray == PressState::SHORT)
+      if(event == Event::NAME_CHAR_INCREMENT)
       {
-        game.handleNameEntry(Event::NAME_CHAR_INCREMENT);
-
         lcd.setCursor(game.charIndex, 0);
         lcd.print(game.player.name[game.charIndex]);
         lcd.setCursor(game.charIndex, 0);
       }
-      else
+      else if(event == Event::NAME_CURSOR_NEXT)
       {
-        switch(clickYellow)
-        {
-          case PressState::SHORT:
-            game.handleNameEntry(Event::NAME_CURSOR_NEXT);
-            lcd.setCursor(game.charIndex, 0);
-            break;
-          case PressState::LONG:
-            game.handleNameEntry(Event::NAME_CONFIRM);
-            break;
-          default:
-            break;
-        }
+        lcd.setCursor(game.charIndex, 0);
       }
       break;
 
     case State::TOP_TEN:
       if(game.statePhase == StatePhase::ENTRY) 
       {
-        game.handleTopTen(Event::NONE);
-
         // TODO: vypsat game.players
         lcd.clear();
         lcd.setCursor(0, 0);
@@ -142,11 +165,13 @@ void loop()
         lcd.setCursor(0, 1);
         lcd.print(game.player.score);
       }
-
-      if(clickYellow == PressState::LONG)
-      {
-        game.handleTopTen(Event::TOP_TEN_STOP);
-      }
       break;
   }
+}
+
+void loop() 
+{
+  Event event = inputsToEvent();
+  game.update(event);
+  view(event);
 }
