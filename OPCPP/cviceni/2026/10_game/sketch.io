@@ -33,6 +33,11 @@ Event inputsToEvent()
   PressState clickYellow = buttonYellow.detect();
   PressState clickGray   = buttonGray.detect();
 
+  if(game.statePhase == StatePhase::ENTRY)
+  {
+    lastTime = millis(); // in every ENTRY state restart timer
+  }
+
   unsigned long duration = (millis() - lastTime);
 
   Event event = Event::NONE;
@@ -49,6 +54,7 @@ Event inputsToEvent()
       else if(duration > lotteryPeriod)
       {
         event = Event::LOTTERY_TIMER;
+        lastTime = millis();   // restart period
       }
       break;
     case State::LOTTERY_DISPLAY_WIN:
@@ -106,16 +112,12 @@ void view(Event event)
         lcd.print(game.roundNumber);
         lcd.print("       ");
         lcd.setCursor(0, 0);
-
-        lastTime = millis();
       }
 
       if(event == Event::LOTTERY_TIMER)
       {
         lcd.setCursor(game.winIndex, 0);
-        lastTime = millis();
       }
-
       break;
 
     case State::LOTTERY_DISPLAY_WIN:
@@ -126,8 +128,6 @@ void view(Event event)
         lcd.print(game.totalWin);
         lcd.setCursor(game.winIndex, 0);
         lcd.print(game.win);
-
-        lastTime = millis();
       }
       break;
 
