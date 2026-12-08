@@ -74,7 +74,7 @@ struct GameEFSM
     }
   }
 
-  void handleLotteryInit()
+  void handleLotteryInit(Event)
   {
     roundNumber = 0;
     win = 0;
@@ -191,5 +191,27 @@ struct GameEFSM
         changeState(State::TOP_TEN);
         break;
     }   
+  }
+
+  void update(Event event)
+  {
+    switch(state)
+    {
+      case State::LOTTERY_INIT:
+        handleLotteryInit(event);
+        break;
+      case State::LOTTERY_RUNNING:
+        handleLotteryRunning(event);
+        break;
+      case State::LOTTERY_DISPLAY_WIN:
+        handleLotteryDisplayWin(event);
+        break;
+      case State::NAME_ENTRY:
+        handleNameEntry(event);
+        break;
+      case State::TOP_TEN:
+        handleTopTen(event);
+        break;
+    }
   }
 };
